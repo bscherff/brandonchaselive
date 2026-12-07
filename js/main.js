@@ -177,31 +177,57 @@ function initSlideshow() {
   let current = 0;
   let timer   = null;
 
+  const pauseBtn = document.querySelector('.slide-pause');
+  const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+  let paused = reduceMotion.matches; // visitors who prefer less motion get no autoplay
+
   function goTo(n) {
     slides[current].classList.remove('active');
     dots[current].classList.remove('active');
+    dots[current].removeAttribute('aria-current');
     current = ((n % slides.length) + slides.length) % slides.length;
     slides[current].classList.add('active');
     dots[current].classList.add('active');
+    dots[current].setAttribute('aria-current', 'true');
+  }
+
+  function stopTimer() {
+    clearInterval(timer);
+    timer = null;
   }
 
   function startTimer() {
-    timer = setInterval(() => goTo(current + 1), 5000);
+    stopTimer();
+    if (!paused) timer = setInterval(() => goTo(current + 1), 5000);
   }
 
   function resetTimer() {
-    clearInterval(timer);
     startTimer();
   }
+
+  function syncPauseBtn() {
+    pauseBtn.setAttribute('aria-pressed', String(paused));
+    pauseBtn.setAttribute('aria-label', paused ? 'Play slideshow' : 'Pause slideshow');
+    pauseBtn.textContent = paused ? '\u25B6' : '\u275A\u275A';
+  }
+
+  pauseBtn.addEventListener('click', () => {
+    paused = !paused;
+    syncPauseBtn();
+    startTimer();
+  });
 
   document.querySelector('.slide-prev').addEventListener('click', () => { goTo(current - 1); resetTimer(); });
   document.querySelector('.slide-next').addEventListener('click', () => { goTo(current + 1); resetTimer(); });
   dots.forEach((dot, i) => dot.addEventListener('click', () => { goTo(i); resetTimer(); }));
 
   const show = document.querySelector('.slideshow');
-  show.addEventListener('mouseenter', () => clearInterval(timer));
+  show.addEventListener('mouseenter', stopTimer);
   show.addEventListener('mouseleave', startTimer);
+  show.addEventListener('focusin', stopTimer);
+  show.addEventListener('focusout', startTimer);
 
+  syncPauseBtn();
   startTimer();
 }
 

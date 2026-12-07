@@ -7,6 +7,7 @@ on:
 
 permissions:
   contents: write
+  actions: write   # lets this job trigger the Pages deploy after committing
 
 env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
@@ -65,3 +66,13 @@ jobs:
               sha,
             });
             console.log('events.json updated successfully.');
+
+            // Commits made with GITHUB_TOKEN do not trigger the push-based deploy
+            // workflow, so start it explicitly.
+            await github.rest.actions.createWorkflowDispatch({
+              owner:       context.repo.owner,
+              repo:        context.repo.repo,
+              workflow_id: 'deploy-pages.yml',
+              ref:         'main',
+            });
+            console.log('Triggered Pages deploy.');
