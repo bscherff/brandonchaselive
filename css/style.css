@@ -620,7 +620,8 @@ a:hover {
   box-shadow: var(--shadow);
 }
 
-.video-wrap iframe {
+.video-wrap iframe,
+.video-wrap .embed-placeholder {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -632,6 +633,57 @@ a:hover {
   .video-grid {
     grid-template-columns: 1fr;
   }
+}
+
+/* ─── Click-to-load embeds (nothing loads from YouTube/Spotify until clicked) ─ */
+
+.embed-placeholder {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  border: none;
+  cursor: pointer;
+  color: var(--warm-white);
+  font-family: var(--font-sans);
+  background: radial-gradient(circle at 50% 40%, #4a3a28 0%, var(--brown-deep) 75%);
+  transition: filter 0.2s;
+}
+
+.embed-placeholder:hover { filter: brightness(1.15); }
+
+.embed-placeholder:focus-visible {
+  outline: 3px solid var(--amber-light);
+  outline-offset: -3px;
+}
+
+.embed-play {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 56px;
+  height: 56px;
+  padding-left: 4px;
+  border-radius: 50%;
+  background-color: var(--amber);
+  font-size: 1.3rem;
+}
+
+.embed-label { font-size: 1.05rem; font-weight: 600; }
+.embed-note  { font-size: 0.8rem; opacity: 0.7; }
+
+.embed-spotify {
+  height: 352px;
+  border-radius: 12px;
+  box-shadow: var(--shadow);
+}
+
+.embed-fallback {
+  display: block;
+  padding: 1rem;
+  text-align: center;
 }
 
 /* ─── Listen ─────────────────────────────────────────────────────────────── */

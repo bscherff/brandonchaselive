@@ -231,7 +231,36 @@ function initSlideshow() {
   startTimer();
 }
 
+// ─── Click-to-load embeds ─────────────────────────────────────────────────────
+// YouTube/Spotify iframes are only created after a click, so no third-party
+// requests (or cookies) happen just from visiting the page.
+
+const EMBED_HOSTS = ['www.youtube-nocookie.com', 'open.spotify.com'];
+
+function initEmbeds() {
+  document.querySelectorAll('.embed-placeholder').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const url = new URL(btn.dataset.embedSrc, location.href);
+      if (url.protocol !== 'https:' || !EMBED_HOSTS.includes(url.hostname)) return;
+
+      const iframe = document.createElement('iframe');
+      iframe.src            = url.href;
+      iframe.title          = btn.dataset.embedTitle || 'Embedded media';
+      iframe.allow          = btn.dataset.embedAllow || '';
+      if (!/\bfullscreen\b/.test(iframe.allow)) iframe.allowFullscreen = true;
+      iframe.referrerPolicy = 'strict-origin-when-cross-origin';
+      if (btn.dataset.embedHeight) {
+        iframe.width  = '100%';
+        iframe.height = btn.dataset.embedHeight;
+      }
+      btn.replaceWith(iframe);
+      iframe.focus();
+    });
+  });
+}
+
 // ─── Init ─────────────────────────────────────────────────────────────────────
 
 loadShows();
 initSlideshow();
+initEmbeds();
