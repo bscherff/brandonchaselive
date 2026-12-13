@@ -82,6 +82,11 @@ def main():
             "url":      raw_url if raw_url.startswith(("http://", "https://")) else "",
         })
 
+    if total_vevents == 0:
+        # Empty/invalid feed (wrong calendar, broken link): fail loudly instead of wiping the site's shows.
+        print("Error: the calendar feed contains no events — refusing to overwrite events.json.", file=sys.stderr)
+        sys.exit(1)
+
     print(f"Feed has {total_vevents} VEVENT(s), {recurring} recurring; {len(events)} upcoming after expansion.")
 
     events.sort(key=lambda e: e["start"])
