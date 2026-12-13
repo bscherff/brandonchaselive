@@ -13,9 +13,10 @@ from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 try:
+    import recurring_ical_events
     from icalendar import Calendar
 except ImportError:
-    print("Missing dependency: pip install icalendar", file=sys.stderr)
+    print("Missing dependency: pip install icalendar recurring-ical-events", file=sys.stderr)
     sys.exit(1)
 
 ICAL_URL = os.environ.get("ICAL_URL", "").replace("webcal://", "https://")
@@ -49,11 +50,19 @@ def main():
         raw = resp.read()
 
     cal    = Calendar.from_ical(raw)
-    cutoff = datetime.now(timezone.utc) - timedelta(hours=6)  # include events starting today
+    now    = datetime.now(timezone.utc)
+    cutoff = now - timedelta(hours=6)  # include events starting today
+    horizon = now + timedelta(days=548)  # ~18 months ahead
     events = []
 
-    for component in cal.walk():
+    total_vevents = sum(1 for c in cal.walk() if c.name == "VEVENT")
+    recurring     = sum(1 for c in cal.walk() if c.name == "VEVENT" and c.get("RRULE"))
+
+    # Expands recurring events (RRULE/EXDATE/RECURRENCE-ID) into individual occurrences.
+    for component in recurring_ical_events.of(cal).between(cutoff, horizon):
         if component.name != "VEVENT":
+            continue
+        if clean(component.get("STATUS", "")).upper() == "CANCELLED":
             continue
 
         dtstart_prop = component.get("DTSTART")
@@ -72,6 +81,13 @@ def main():
             "location": clean(component.get("LOCATION", "")),
             "url":      raw_url if raw_url.startswith(("http://", "https://")) else "",
         })
+
+    if total_vevents == 0:
+        # Empty/invalid feed (wrong calendar, broken link): fail loudly instead of wiping the site's shows.
+        print("Error: the calendar feed contains no events — refusing to overwrite events.json.", file=sys.stderr)
+        sys.exit(1)
+
+    print(f"Feed has {total_vevents} VEVENT(s), {recurring} recurring; {len(events)} upcoming after expansion.")
 
     events.sort(key=lambda e: e["start"])
 

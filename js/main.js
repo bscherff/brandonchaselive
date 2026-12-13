@@ -177,35 +177,90 @@ function initSlideshow() {
   let current = 0;
   let timer   = null;
 
+  const pauseBtn = document.querySelector('.slide-pause');
+  const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+  let paused = reduceMotion.matches; // visitors who prefer less motion get no autoplay
+
   function goTo(n) {
     slides[current].classList.remove('active');
     dots[current].classList.remove('active');
+    dots[current].removeAttribute('aria-current');
     current = ((n % slides.length) + slides.length) % slides.length;
     slides[current].classList.add('active');
     dots[current].classList.add('active');
+    dots[current].setAttribute('aria-current', 'true');
+  }
+
+  function stopTimer() {
+    clearInterval(timer);
+    timer = null;
   }
 
   function startTimer() {
-    timer = setInterval(() => goTo(current + 1), 5000);
+    stopTimer();
+    if (!paused) timer = setInterval(() => goTo(current + 1), 5000);
   }
 
   function resetTimer() {
-    clearInterval(timer);
     startTimer();
   }
+
+  function syncPauseBtn() {
+    pauseBtn.setAttribute('aria-pressed', String(paused));
+    pauseBtn.setAttribute('aria-label', paused ? 'Play slideshow' : 'Pause slideshow');
+    pauseBtn.textContent = paused ? '\u25B6' : '\u275A\u275A';
+  }
+
+  pauseBtn.addEventListener('click', () => {
+    paused = !paused;
+    syncPauseBtn();
+    startTimer();
+  });
 
   document.querySelector('.slide-prev').addEventListener('click', () => { goTo(current - 1); resetTimer(); });
   document.querySelector('.slide-next').addEventListener('click', () => { goTo(current + 1); resetTimer(); });
   dots.forEach((dot, i) => dot.addEventListener('click', () => { goTo(i); resetTimer(); }));
 
   const show = document.querySelector('.slideshow');
-  show.addEventListener('mouseenter', () => clearInterval(timer));
+  show.addEventListener('mouseenter', stopTimer);
   show.addEventListener('mouseleave', startTimer);
+  show.addEventListener('focusin', stopTimer);
+  show.addEventListener('focusout', startTimer);
 
+  syncPauseBtn();
   startTimer();
+}
+
+// ─── Click-to-load embeds ─────────────────────────────────────────────────────
+// YouTube/Spotify iframes are only created after a click, so no third-party
+// requests (or cookies) happen just from visiting the page.
+
+const EMBED_HOSTS = ['www.youtube-nocookie.com', 'open.spotify.com'];
+
+function initEmbeds() {
+  document.querySelectorAll('.embed-placeholder').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const url = new URL(btn.dataset.embedSrc, location.href);
+      if (url.protocol !== 'https:' || !EMBED_HOSTS.includes(url.hostname)) return;
+
+      const iframe = document.createElement('iframe');
+      iframe.src            = url.href;
+      iframe.title          = btn.dataset.embedTitle || 'Embedded media';
+      iframe.allow          = btn.dataset.embedAllow || '';
+      if (!/\bfullscreen\b/.test(iframe.allow)) iframe.allowFullscreen = true;
+      iframe.referrerPolicy = 'strict-origin-when-cross-origin';
+      if (btn.dataset.embedHeight) {
+        iframe.width  = '100%';
+        iframe.height = btn.dataset.embedHeight;
+      }
+      btn.replaceWith(iframe);
+      iframe.focus();
+    });
+  });
 }
 
 // ─── Init ─────────────────────────────────────────────────────────────────────
 
 loadShows();
 initSlideshow();
+initEmbeds();

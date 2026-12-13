@@ -1,0 +1,50 @@
+name: Verify Live Site
+
+# Daily safety net: the live site's data/events.json must match the repo.
+# If it doesn't (e.g. a deploy was missed), re-run the deploy and re-check.
+# The job fails — and GitHub emails you — if the live site can't be brought back in sync.
+
+on:
+  schedule:
+    - cron: '0 14 * * *'   # 14:00 UTC, a few hours after the calendar sync
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: write   # lets this job re-run the Pages deploy
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Compare live events.json with repo
+        env:
+          GH_TOKEN: ${{ github.token }}
+          LIVE_URL: https://brandonchaselive.com/data/events.json
+        run: |
+          check() {
+            curl -fsS --max-time 30 "$LIVE_URL?cb=$(date +%s)" -o live.json && cmp -s live.json data/events.json
+          }
+
+          if check; then
+            echo "Live site matches the repo."
+            exit 0
+          fi
+
+          echo "::warning::Live events.json differs from the repo. Triggering a Pages deploy."
+          gh workflow run deploy-pages.yml --ref main
+
+          for i in $(seq 1 20); do
+            sleep 30
+            if check; then
+              echo "::warning::Live site was out of date and has been re-deployed (now in sync)."
+              exit 0
+            fi
+          done
+
+          echo "::error::Live site still does not match the repo after re-deploying. Check the Pages deploy runs."
+          exit 1
